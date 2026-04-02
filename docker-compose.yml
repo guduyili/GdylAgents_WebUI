@@ -1,0 +1,31 @@
+services:
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://42.192.101.62:2024
+        NEXT_PUBLIC_ASSISTANT_ID: research
+    container_name: deep-agents-ui
+    env_file:
+      - .env
+    restart: always
+    networks:
+      - app-net
+
+  nginx:
+    image: nginx:alpine
+    container_name: deep-agents-nginx
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ui
+    restart: always
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    driver: bridge

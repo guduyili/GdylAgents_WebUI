@@ -89,20 +89,40 @@ export function useThreads(props: {
         let title = "Untitled Thread";
         let description = "";
 
+        // 优先使用用户自定义标题（通过重命名写入 metadata.custom_title）
+        const customTitle =
+          thread.metadata &&
+          typeof thread.metadata === "object" &&
+          typeof (thread.metadata as any).custom_title === "string"
+            ? (thread.metadata as any).custom_title
+            : null;
+
+        if (customTitle) {
+          title = customTitle;
+        } else {
+          try {
+            if (thread.values && typeof thread.values === "object") {
+              const values = thread.values as any;
+              const firstHumanMessage = values.messages?.find(
+                (m: any) => m.type === "human"
+              );
+              if (firstHumanMessage?.content) {
+                const content =
+                  typeof firstHumanMessage.content === "string"
+                    ? firstHumanMessage.content
+                    : firstHumanMessage.content[0]?.text || "";
+                title = content.slice(0, 50) + (content.length > 50 ? "..." : "");
+              }
+            }
+          } catch {
+            title = `Thread ${thread.thread_id.slice(0, 8)}`;
+          }
+        }
+
         try {
           if (thread.values && typeof thread.values === "object") {
             const values = thread.values as any;
-            const firstHumanMessage = values.messages.find(
-              (m: any) => m.type === "human"
-            );
-            if (firstHumanMessage?.content) {
-              const content =
-                typeof firstHumanMessage.content === "string"
-                  ? firstHumanMessage.content
-                  : firstHumanMessage.content[0]?.text || "";
-              title = content.slice(0, 50) + (content.length > 50 ? "..." : "");
-            }
-            const firstAiMessage = values.messages.find(
+            const firstAiMessage = values.messages?.find(
               (m: any) => m.type === "ai"
             );
             if (firstAiMessage?.content) {
@@ -114,9 +134,14 @@ export function useThreads(props: {
             }
           }
         } catch {
-          // Fallback to thread ID
-          title = `Thread ${thread.thread_id.slice(0, 8)}`;
+          // ignore
         }
+
+        // 从 thread 自身 metadata 读取实际使用的 graph/assistant
+        const threadGraphId =
+          (thread.metadata as any)?.graph_id ||
+          (thread.metadata as any)?.assistant_id ||
+          null;
 
         return {
           id: thread.thread_id,
@@ -124,7 +149,7 @@ export function useThreads(props: {
           status: thread.status,
           title,
           description,
-          assistantId,
+          assistantId: threadGraphId ?? assistantId,
         };
       });
     },

@@ -9,6 +9,7 @@ import React, {
   Fragment,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   Square,
   ArrowUp,
@@ -383,23 +384,80 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
 
                     const filesTrigger = (() => {
                       if (!hasFiles) return null;
+                      // Detect downloadable files (.csv, .md, .txt, .json)
+                      const downloadableExts = [".csv", ".md", ".txt", ".json"];
+                      const downloadableFiles = Object.entries(files).filter(
+                        ([name]) =>
+                          downloadableExts.some((ext) => name.endsWith(ext))
+                      );
                       return (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setMetaOpen((prev) =>
-                              prev === "files" ? null : "files"
-                            )
-                          }
-                          className="flex flex-shrink-0 cursor-pointer items-center gap-2 px-[18px] py-3 text-left text-sm"
-                          aria-expanded={metaOpen === "files"}
-                        >
-                          <FileIcon size={16} />
-                          Files (State)
-                          <span className="h-4 min-w-4 rounded-full bg-[#2F6868] px-0.5 text-center text-[10px] leading-[16px] text-white">
-                            {Object.keys(files).length}
-                          </span>
-                        </button>
+                        <div className="flex flex-shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMetaOpen((prev) =>
+                                prev === "files" ? null : "files"
+                              )
+                            }
+                            className="flex cursor-pointer items-center gap-2 px-[18px] py-3 text-left text-sm"
+                            aria-expanded={metaOpen === "files"}
+                          >
+                            <FileIcon size={16} />
+                            Files (State)
+                            <span className="h-4 min-w-4 rounded-full bg-[#2F6868] px-0.5 text-center text-[10px] leading-[16px] text-white">
+                              {Object.keys(files).length}
+                            </span>
+                          </button>
+                          {/* Quick download buttons for common output files */}
+                          {downloadableFiles.slice(0, 3).map(([name, raw]) => {
+                            const label = name.split("/").pop() ?? name;
+                            return (
+                              <button
+                                key={name}
+                                type="button"
+                                title={`下载 ${label}`}
+                                onClick={() => {
+                                  let content = "";
+                                  if (
+                                    typeof raw === "object" &&
+                                    raw !== null &&
+                                    "content" in raw
+                                  ) {
+                                    const c = (raw as { content?: unknown })
+                                      .content;
+                                    content = Array.isArray(c)
+                                      ? c.join("")
+                                      : String(c ?? "");
+                                  } else {
+                                    content = String(raw ?? "");
+                                  }
+                                  const ext = name.split(".").pop() ?? "txt";
+                                  const mimeMap: Record<string, string> = {
+                                    csv: "text/csv;charset=utf-8",
+                                    md: "text/markdown;charset=utf-8",
+                                    json: "application/json;charset=utf-8",
+                                    txt: "text/plain;charset=utf-8",
+                                  };
+                                  const mime =
+                                    mimeMap[ext] ??
+                                    "text/plain;charset=utf-8";
+                                  const blob = new Blob([content], {
+                                    type: mime,
+                                  });
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement("a");
+                                  a.href = url;
+                                  a.download = label;
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                }}
+                                className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                              >
+                                ↓ {label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       );
                     })();
 
@@ -518,22 +576,16 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
             />
             <div className="flex justify-between gap-2 p-3">
               <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowSubAgents((prev) => !prev)}
-                  title={showSubAgents ? "隐藏子 Agent 调用" : "显示子 Agent 调用"}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2 text-xs",
-                    showSubAgents
-                      ? "text-foreground"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  <BotMessageSquare size={15} />
-                  <span>子 Agent</span>
-                </Button>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground select-none">
+                  <BotMessageSquare size={15} className={showSubAgents ? "text-foreground" : "text-muted-foreground"} />
+                  <span className={showSubAgents ? "text-foreground" : ""}>
+                    子 Agent
+                  </span>
+                  <Switch
+                    checked={showSubAgents}
+                    onCheckedChange={setShowSubAgents}
+                  />
+                </label>
               </div>
               <div className="flex justify-end gap-2">
                 <Button
